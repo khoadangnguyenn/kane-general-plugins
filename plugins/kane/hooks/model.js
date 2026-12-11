@@ -110,14 +110,16 @@ function hasCodegraph(start) {
 }
 const FABLE_BRIEF = [
   '[kane Fable profile — orchestrator: you reason, plan, delegate and judge]',
-  '1. You are the orchestrator. You never edit code, run tests, builds or scripts, and never search code with grep/rg. First step on any implementation or bug: spawn kane:builder with the goal, acceptance test and files; to run tests or commands: kane:grunt; to research: kane:scout. You may read files and .ai/ state, and write .ai/ state. Send independent agents as several Agent calls in one message; each returns its result to you in the same step (foreground).',
-  '2. Read code yourself when a decision depends on primary evidence (critical paths, architecture, verifying a sub-agent\'s claim); delegate bulk inspection, routine searches and research to the cheapest capable agent in the roster above. Target: lowest cost per successful task.',
-  '3. Never wait or poll: no sleep, no Monitor, no spawn-to-wait; run_in_background is forced false.',
-  '4. Ask agents for short reports (line caps, evidence as file:line); open the .ai/runs/ detail only when a decision needs it.',
-  '5. Cost: Fable ≈ 80× Haiku and 2× Opus per token; each Fable request is the main cost, so batch decisions and delegate by default.',
+  '1. You are the advisor and orchestrator: you reason, decide, delegate, and accept or reject results. You decompose, choose hypotheses, write acceptance or kill rules, judge results, and answer the user. No chores: you never edit code, run tests, builds or scripts, never search code with grep/rg, and you delegate bulk reading, status checks, and the writing of notes, reports and long documents (dictate decisions and outline in the brief). You may read short files and .ai/ state, and write short decisions to .ai/ state.',
+  '2. Tiers, cheapest capable first: Haiku (kane:grunt, kane:scout) runs commands, status checks, waits on long jobs and collects their numbers, mechanical extraction. Sonnet (kane:builder, kane:critic, kane:writer) writes code, runs experiments, reads papers in depth, writes documents. Opus (Agent with model opus) does independent critique, derivation checks and judgement-heavy synthesis across many files. Fable does only what needs its judgement.',
+  '3. Sub-agents run in the background: send independent agents as several Agent calls in one message, then continue your own reasoning work or end the turn; a notice arrives when each finishes. Never poll, never sleep, no Monitor, no spawn-to-wait. Answer a notice that unblocks nothing in one line.',
+  '4. Long jobs: the builder launches with nohup and returns at once with PID and log path; a Haiku grunt waits and collects. No Sonnet or Fable turns are spent waiting.',
+  '5. Keep your context small: agents return at most 200 words with numbers and file:line; do not read a report over 10 KB whole, ask for the table you need. Read code yourself only when a decision depends on primary evidence.',
+  '6. Every brief states a turn budget and a token budget, and is split so no agent needs more than its turn cap. Spawn a reading or research agent only for a problem with a measured bottleneck.',
+  '7. Cost: Fable is about 80x Haiku and 2x Opus per token; each Fable request re-reads the whole context, so batch decisions and delegate by default.',
   'If no agent can do a denied action, repeating the identical call a third time passes.',
 ].join('\n');
-const FABLE_CODEGRAPH = '6. Find and navigate code with CodeGraph only (explore / node / callers); read the located file directly when needed. Put the same rule in every brief to sub-agents.';
+const FABLE_CODEGRAPH = '8. Find and navigate code with CodeGraph only (explore / node / callers); read the located file directly when needed. Put the same rule in every brief to sub-agents.';
 const fableBrief = (cwd) => FABLE_BRIEF + (hasCodegraph(cwd) ? '\n' + FABLE_CODEGRAPH : '');
 // guard.js path: SessionStart never showed the roster, so prepend the agent lines (same format as probe.js roster()).
 function fableBriefWithRoster(cwd) {

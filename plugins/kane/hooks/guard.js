@@ -326,7 +326,7 @@ function fableExecDeny(input, tool, ti) {
     }
   } else if (tool === 'Monitor') {
     key = JSON.stringify(ti);
-    why = 'Monitor is polling and is denied. Use foreground agents (the result returns in the tool result) or end the turn.';
+    why = 'Monitor is polling and is denied. Sub-agents notify you when they finish: end the turn or do other independent work.';
   } else return;
   if (bump(input.session_id, 'fexec:' + h(tool + '|' + key)) > 2) return;
   stat.log(input.cwd, 'deny_fable_exec', tool, key.slice(0, 60));
@@ -493,12 +493,12 @@ function route(input, tool, ti, fab, isSub) {
     const cmd = String(ti.command || '');
     if (tool === 'Bash' && ti.run_in_background === true && fab()) { // Fable: không chạy nền, không valve
       stat.log(input.cwd, 'deny_fable_exec', 'Bash', 'background');
-      return deny('[kane] no background Bash under the Fable profile: a background job forces polling or waiting turns, each a Fable request (≈ 80× Haiku per token). Run it foreground, or delegate to kane:grunt (haiku, foreground) which returns OK/FAIL.');
+      return deny('[kane] no background Bash under the Fable profile: a background job forces polling or waiting turns, each a Fable request (≈ 80× Haiku per token). Delegate it to kane:grunt (haiku), which returns OK/FAIL.');
     }
     // Đo thật (v4.16): Opus `echo waiting` / sleep để chờ agent nền — agent nền tự báo khi xong, lượt này là phí.
     if (/^\s*(sleep\s+\d+|Start-Sleep\b[^;|&]*|timeout\s+\/t\s+\d+|echo\s+["']?[^;|&\n]*(wait|chờ|đợi)[^;|&\n]*["']?)\s*$/i.test(cmd)) {
       stat.log(input.cwd, 'deny_wait');
-      if (fab()) return deny('[kane] no waiting turns: sub-agents run foreground and return in the tool result (a Fable request ≈ 80× Haiku per token). Do other independent work or end the turn. Exception: a long job you must start yourself → delegate it to kane:grunt (foreground).');
+      if (fab()) return deny('[kane] no waiting turns: a notice arrives when each sub-agent finishes (a Fable request ≈ 80× Haiku per token). Do other independent work or end the turn. Exception: a long job you must start yourself → delegate it to kane:grunt (haiku).');
       return deny('[kane] không cần chờ chủ động: agent nền tự gửi thông báo khi xong. Làm việc khác không phụ thuộc kết quả, hoặc kết thúc lượt.');
     }
     // Đo thật (v4.16): đã giao scout tra PyPI mà Opus vẫn tự curl → web qua lệnh shell cũng là tra web.
@@ -522,7 +522,7 @@ function route(input, tool, ti, fab, isSub) {
       if (d) stat.log(input.cwd, 'effort', ti.subagent_type, d.effort, d.why);
       if (/\b(wait|placeholder|chờ|đợi)\b/i.test(String(ti.description || '')) && String(ti.prompt || '').length < 400) {
         stat.log(input.cwd, 'deny_wait', ti.subagent_type);
-        if (fab()) return deny('[kane] do not spawn an agent just to wait: sub-agents run foreground and return in the tool result (a Fable request ≈ 80× Haiku per token). End the turn or do other work.');
+        if (fab()) return deny('[kane] do not spawn an agent just to wait: a notice arrives when each sub-agent finishes (a Fable request ≈ 80× Haiku per token). End the turn or do other work.');
         return deny('[kane] không spawn agent chỉ để chờ: agent nền tự báo khi xong. Kết thúc lượt hoặc làm việc khác.');
       }
       // Đo thật (v4.16): lời nhắc mềm bị bỏ qua; van "lần 2 cho qua" bị lách; dòng "PHÂN KỲ: bỏ qua" bị dùng cả cho tính năng mới.
@@ -542,8 +542,7 @@ function route(input, tool, ti, fab, isSub) {
       if (prompt !== ti.prompt) upd.prompt = prompt;
       // Đo thật (v4.17, 15 lượt Opus): 5/7 spawn chạy nền → 4 lượt chỉ-chữ "đang chờ" + lượt thức dậy khi agent báo xong.
       // Foreground: kết quả về ngay trong tool_result; nhiều Agent cùng 1 lượt vẫn chạy song song. Tắt: KANE_BACKGROUND=1.
-      if (fab()) { if (ti.run_in_background !== false) upd.run_in_background = false; } // Fable: mọi Agent chạy foreground, kể cả KANE_BACKGROUND=1
-      else if (/^kane(?:-[a-z]+)?:/.test(String(ti.subagent_type || '')) && ti.run_in_background !== false && process.env.KANE_BACKGROUND !== '1') upd.run_in_background = false;
+      if (!fab() && /^kane(?:-[a-z]+)?:/.test(String(ti.subagent_type || '')) && ti.run_in_background !== false && process.env.KANE_BACKGROUND !== '1') upd.run_in_background = false;
       if (Object.keys(upd).length) { emitted = true; process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: { ...ti, ...upd }, ...((d || BRIEF) && { additionalContext: [d && `[kane effort] ${ti.subagent_type} → ${d.effort} (${d.why})`, BRIEF].filter(Boolean).join('\n') }) } })); }
       return;
     }
