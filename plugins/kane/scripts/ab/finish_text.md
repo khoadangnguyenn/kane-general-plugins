@@ -1,0 +1,1 @@
+Finish the whole task before you stop. Do not end your turn with a plan, a question or a partial result: carry the work through to a state where the stated acceptance criteria are met and verified by a command whose output you have seen, then report in a few lines.

@@ -1,5 +1,6 @@
 {
  "do_ngay": "2026-11-26",
+ "do_ngay_phien": "2026-11-27",
  "co_so": 29098,
  "marketplace": [
   "kane-local",
@@ -19,6 +20,8 @@
     "kane"
    ],
    "token": 10141,
+   "tokens_phien": 2211,
+   "lam_gi": "Điều phối agent, sửa mã, viết tài liệu, wiki",
    "mo_ta": "Điều phối agent, sửa mã, viết tài liệu, wiki (luôn bật)",
    "ten_ngan": "core",
    "bac": true

@@ -40,7 +40,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|WebSearch|WebFetch|mcp__plugin_kane_exa__web_search_exa|mcp__plugin_kane_exa__web_fetch_exa|Agent|Task|Edit|Write|MultiEdit|NotebookEdit|SendMessage",
+        "matcher": "Bash|PowerShell|WebSearch|WebFetch|mcp__plugin_kane_exa__web_search_exa|mcp__plugin_kane_exa__web_fetch_exa|Agent|Task|Edit|Write|MultiEdit|NotebookEdit|SendMessage|Read|Grep|Glob|Monitor",
         "hooks": [
           {
             "type": "command",
@@ -68,7 +68,7 @@
     ],
     "SubagentStop": [
       {
-        "matcher": "^kane:(builder|critic|grunt)$",
+        "matcher": "^kane:(builder|critic|grunt|scout|writer)$",
         "hooks": [
           {
             "type": "command",
@@ -89,6 +89,20 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/browser.js",
               "--release"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/model_switch.js"
             ],
             "timeout": 5
           }

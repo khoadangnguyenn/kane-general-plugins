@@ -4,6 +4,8 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+// model.js is loaded lazily and guarded: a broken file must not break the SessionStart brief.
+const model = (() => { try { return require('./model.js'); } catch { return null; } })();
 const pluginRoot = process.env.CLAUDE_PLUGIN_ROOT || path.resolve(__dirname, '..');
 const force = process.argv.includes('--sync');
 
@@ -11,6 +13,8 @@ let input = {};
 if (!force) {
   try { input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { /* không có stdin */ }
 }
+
+if (!force && input.model && model) model.cacheModel(input.session_id, input.model); // guard/gate đọc lại model phiên chính từ cache này
 
 // Tập plugin kane đang bật lúc mở phiên → ~/.cache/kane/phien/<session_id>.json, để thanh trạng thái (scripts/thanh_trang_thai.py) báo ↻ khi cấu hình đổi.
 // Gộp enabledPlugins người dùng < dự án < local như Claude Code. Chỉ startup/resume (tiến trình mới) ghi đè; clear/compact chỉ ghi khi chưa có. Im lặng, không chặn phiên.
@@ -68,13 +72,15 @@ if (process.argv.includes('--precompact')) {
 try { syncRef(project); } catch { /* không chặn phiên */ }
 
 // Bảng định tuyến lấy từ plugin (hooks/dinh_tuyen.json) — không chép cứng vào CLAUDE.md dự án nên không bao giờ cũ.
-function roster() {
+// Fable profile: thay phần chân bảng định tuyến (không đụng các dòng agent).
+function roster(fable) {
+  if (fable) model.markBrief(input.session_id); // guard.js must not inject the same brief again
   try {
     const t = JSON.parse(fs.readFileSync(path.join(__dirname, 'dinh_tuyen.json'), 'utf8')).agents;
     return '[kane định tuyến — agent có sẵn, giao đúng loại; tự làm chỉ khi ≤3 tool call ngắn]\n' +
       t.map((a) => `${a.agent} (${a.model}): ${a.giao} — KHÔNG: ${a.khong}`).join('\n') +
-      '\nTiết kiệm lượt (mỗi lượt Opus ≈ $0.04): kết quả cần ngay cho bước kế → spawn foreground (run_in_background: false); việc độc lập → nhiều Agent trong CÙNG 1 lượt. Sẽ cần SendMessage → nạp nó (ToolSearch select:SendMessage) ngay trong lượt spawn đầu.' +
-      '\nAgent nền tự báo khi xong: không sleep/echo chờ, không spawn agent để chờ. Đã giao việc cho agent thì không tự làm lại việc đó (vd tự curl khi scout đang tra). Agent dựng sẵn Explore/general-purpose/Plan chạy trên Opus → không dùng. Skill: kane:write-human-docs (tài liệu), kane:switch (đổi chế độ), kane:maintain.';
+      (fable ? '\n' + model.fableBrief(input.cwd) : '\nTiết kiệm lượt (mỗi lượt Opus ≈ $0.04): kết quả cần ngay cho bước kế → spawn foreground (run_in_background: false); việc độc lập → nhiều Agent trong CÙNG 1 lượt. Sẽ cần SendMessage → nạp nó (ToolSearch select:SendMessage) ngay trong lượt spawn đầu.' +
+      '\nAgent nền tự báo khi xong: không sleep/echo chờ, không spawn agent để chờ. Đã giao việc cho agent thì không tự làm lại việc đó (vd tự curl khi scout đang tra). Agent dựng sẵn Explore/general-purpose/Plan chạy trên Opus → không dùng. Skill: kane:write-human-docs (tài liệu), kane:switch (đổi chế độ), kane:maintain.');
   } catch { return ''; }
 }
 
@@ -93,6 +99,9 @@ function fileCheck(state) {
   return `[kane kiểm file] ${miss.length ? 'thiếu: ' + miss.join(', ') + ' → kane:switch ĐẢM BẢO' : 'đủ file của chế độ'}`;
 }
 
+const detected = (() => { try { return model ? model.detect(input) : { fam: 'unknown', src: 'none' }; } catch { return { fam: 'unknown', src: 'none' }; } })();
+const fable = detected.fam === 'fable' && process.env.KANE_FABLE_PROFILE !== 'off';
+try { require('./stat.js').log(project, 'probe_model', detected.fam, detected.src); } catch { /* debug only */ }
 const notes = [];
 if ((input.source || 'startup') === 'startup') {
   const has = (c) => {
@@ -116,12 +125,12 @@ if (['startup', 'clear', ''].includes(input.source || '')) {
   if (/NGHIÊN CỨU|Luồng phụ: NC/.test(state)) b += '\n## .ai/findings.md\n' + cap(rdf('.ai/findings.md'), 2500);
   notes.push(cap(b, 8000));
   notes.push(fileCheck(state));
-  notes.push(roster());
+  notes.push(roster(fable));
 }
 if (input.source === 'compact') {
   const mode = modeOf();
   notes.push(`[kane] context vừa nén (chế độ: ${mode || '?'}): đọc lại .ai/STATE.md rồi GỌI LẠI skill của chế độ trước khi làm tiếp. LUẬT CỨNG còn hiệu lực: không tự chạy test/đo/thí nghiệm (→ kane:grunt) · không tự search (→ kane:scout) · phân kỳ trước việc đầu mốc/đóng khung giả thuyết · critic kết mốc · chạm kill → failing + phân tích thất bại trước khi refuted.`);
-  notes.push(roster());
+  notes.push(roster(fable));
 }
 // Resume khi cache đã hết hạn: request đầu ghi lại TOÀN BỘ context (docs hooks#sessionstart-input, v2.1.251+).
 let systemMessage;

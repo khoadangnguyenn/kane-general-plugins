@@ -10,7 +10,10 @@ Bạn là ĐIỀU PHỐI VIÊN (Opus). Bạn quyết định, chia việc, tích
 ## 0. Tham chiếu vào project (luôn, 1 lệnh)
 `node "${CLAUDE_PLUGIN_ROOT}/hooks/probe.js" --sync` (biến không được thay → tìm `probe.js` trong `~/.claude/plugins/cache/`) — từ đây mọi brief trỏ `.ai/ref/<file>` (agent chạy nền đọc được, không phụ thuộc cache plugin). Hook SessionStart của plugin tự đồng bộ lại mỗi phiên (chạy được trên Windows/Ubuntu, không cần Git Bash).
 
-## 1. Đã khởi tạo rồi? (có `.ai/STATE.md` → KHÔNG ghi đè CLAUDE.md/STATE, không làm mục 1b–4)
+## 1. Đã khởi tạo rồi? (có `.ai/STATE.md` → KHÔNG ghi đè CLAUDE.md/STATE, không làm mục 1b–3, 3c, 4; chỉ làm mục 3b khi chưa chọn gói)
+Chạy `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/chon_tang.py" hien "<thư mục dự án>"` (không tìm thấy script → bỏ qua bước này, sang gọi `kane:resume`).
+- `da_chon` là false VÀ `chon_tang.py goi-y` còn `cau_hoi` (có gói để chọn) → làm mục 3b (chọn gói) TRƯỚC, rồi gọi `kane:resume` như dưới.
+- `da_chon` là true → không hỏi lại; nhắc một dòng "đổi gói bằng `/kane:switch tang`".
 - Không kèm yêu cầu mới → gọi skill `kane:resume`.
 - Có yêu cầu mới → gọi `kane:resume` với args = NGUYÊN VĂN yêu cầu (tiep-tuc bước 4 tra `phan_loai.md` và chuyển nếu cần).
 
@@ -25,8 +28,8 @@ File theo quy mô/chế độ: do `kane:switch` ĐẢM BẢO (bảng quy mô tro
 ## 3. codegraph (tùy chọn, không chặn)
 Có code và có lệnh `codegraph` nhưng chưa có `.codegraph/` → `codegraph init`. Tool MCP `codegraph_explore` (tham số `projectPath` = thư mục gốc dự án) chưa xuất hiện trong phiên → dùng CLI `codegraph explore "<câu hỏi>"`. Chưa có → hook `setup.js` đang cài nền (có từ phiên sau; user tắt bằng `KANE_NO_AUTOINSTALL=1`) — phiên này dùng Grep/Glob, không tự cài thêm.
 
-## 3b. Chọn gói plugin cho dự án (một lần, ngay sau khi dựng bộ nhớ)
-Làm theo `${CLAUDE_PLUGIN_ROOT}/skills/switch/tham-chieu/chon_tang.md`: chạy `chon_tang.py goi-y`, hỏi người dùng chọn LOẠI VIỆC qua AskUserQuestion nhiều bước (nhóm việc → loại việc → tuỳ chọn; mỗi lựa chọn ghi sẵn gói nó bật, ví dụ `→ bật: core`; dấu hiệu dự án chỉ đánh `(Recommended)`), rồi `chon_tang.py tinh` + `chon_tang.py ghi`, nhắc gõ `/reload-plugins` một lần. Chạy không người trực hoặc `/goal` đang bật → ghi lựa chọn `(Recommended)`, không hỏi. Việc TRỰC TIẾP (mục 4) → bỏ qua mục này.
+## 3b. Chọn gói plugin cho dự án (một lần: ngay sau khi dựng bộ nhớ, hoặc ở mục 1 khi dự án đã khởi tạo mà chưa chọn gói)
+Làm theo `${CLAUDE_PLUGIN_ROOT}/skills/switch/tham-chieu/chon_tang.md`: chạy `chon_tang.py goi-y`, hiện bảng `chon_tang.py bang` (mọi gói đã cài, việc làm, token mỗi phiên, bật/tắt), hỏi người dùng chọn LOẠI VIỆC qua AskUserQuestion nhiều bước (nhóm việc → loại việc → tuỳ chọn; mỗi lựa chọn ghi sẵn gói nó bật, ví dụ `→ bật: core`; dấu hiệu dự án chỉ đánh `(Recommended)`), rồi `chon_tang.py tinh` + `chon_tang.py ghi` + hiện lại bảng, nhắc gõ `/reload-plugins` một lần. Chạy không người trực hoặc `/goal` đang bật → ghi lựa chọn `(Recommended)`, không hỏi. Việc TRỰC TIẾP (mục 4) → bỏ qua mục này.
 
 ## 3c. Thanh trạng thái hiện gói đang bật (tuỳ chọn, hỏi trước, mặc định KHÔNG)
 Bỏ qua khi chạy không người trực, `/goal` đang bật, hoặc việc TRỰC TIẾP. Kiểm `statusLine` trong `~/.claude/settings.json`:

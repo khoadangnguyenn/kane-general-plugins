@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chọn gói plugin kane cho từng dự án. Dùng: chon_tang.py goi-y|ghi|hien|tinh <thư mục> [gói,... | id lựa chọn,...].
+"""Chọn gói plugin kane cho từng dự án. Dùng: chon_tang.py goi-y|ghi|hien|tinh|bang <thư mục> [gói,... | id lựa chọn,...].
 
 Danh mục gói (plugin, dấu hiệu dự án, token, từ khoá) nằm hết trong goi_tang.json; thêm plugin con = thêm dòng ở đó.
 Cơ chế: Claude Code đọc `enabledPlugins` trong <dự án>/.claude/settings.local.json (cá nhân, không commit), khoá này
@@ -151,6 +151,13 @@ def chia(opts, toi_da=4):
     return out
 
 
+def da_chon(thu_muc):
+    """True khi settings.local.json của dự án có enabledPlugins chứa ít nhất một khoá plugin trong danh mục (đúng marketplace), tức đã có người chọn gói (`ghi`)."""
+    ep = doc_json(thu_muc / ".claude" / "settings.local.json").get("enabledPlugins")
+    biet = ten_plugin_biet()
+    return isinstance(ep, dict) and any(k.partition("@")[0] in biet and k.partition("@")[2] in CFG["marketplace"] for k in ep)
+
+
 def lan_truoc(thu_muc, co):
     """Mã gói đã bật lần trước trong settings.local.json của dự án (None nếu chưa từng chọn)."""
     ep = doc_json(thu_muc / ".claude" / "settings.local.json").get("enabledPlugins")
@@ -265,6 +272,26 @@ def goi_y(thu_muc):
             "do_ngay": CFG["do_ngay"], "nguon_so": CFG.get("nguon", "")}
 
 
+def bang(thu_muc):
+    """Bảng markdown mọi gói ĐÃ CÀI (không nêu gói chưa cài): gói | làm gì | token mỗi phiên | bật hay tắt ở dự án này, kèm dòng tổng token gói đang bật.
+    Token mỗi phiên = `tokens_phien` (ước tính "Always-on" của `claude plugin details`); gói chưa có số thì ghi "chưa đo" và không cộng."""
+    cai = da_cai(thu_muc)
+    bat = set(plugin_bat(thu_muc, cai))
+    dong, tong, thieu = [], 0, False
+    for g in goi_co_san(cai):
+        on = bool(g.get("loi")) or set(g["plugin"]) <= bat
+        tk = g.get("tokens_phien")
+        if on and tk is not None:
+            tong += tk
+        thieu = thieu or (on and tk is None)
+        dong.append(f"| {g.get('ten_ngan') or g['ten']} | {g.get('lam_gi') or g['mo_ta']} | {'~' + str(tk) if tk is not None else 'chưa đo'} | "
+                    f"{'luôn bật' if g.get('loi') else 'bật' if on else 'tắt'} |")
+    ra = ["| Gói | Làm gì | Token mỗi phiên | Hiện tại |", "|---|---|---|---|", *dong]
+    ra.append(f"\nTổng token mỗi phiên của gói đang bật: ~{tong}" + (" (chưa gồm gói chưa đo)" if thieu else "")
+              + f" · ước tính, mô tả skill nạp mỗi phiên, đo {CFG.get('do_ngay_phien', CFG['do_ngay'])}.")
+    return "\n".join(ra)
+
+
 def ghi(thu_muc, arg):
     cai = da_cai(thu_muc)
     co = {g["ma"]: g for g in goi_co_san(cai) if not g.get("giu")}
@@ -314,11 +341,14 @@ def ghi(thu_muc, arg):
 
 
 def main(argv):
-    if len(argv) < 3 or argv[1] not in ("goi-y", "ghi", "hien", "tinh") or (argv[1] in ("ghi", "tinh") and len(argv) < 4):
+    if len(argv) < 3 or argv[1] not in ("goi-y", "ghi", "hien", "tinh", "bang") or (argv[1] in ("ghi", "tinh") and len(argv) < 4):
         raise SystemExit(__doc__)
     d = Path(argv[2]).resolve()
     if not d.is_dir():
         raise SystemExit(f"không có thư mục {d}")
+    if argv[1] == "bang":
+        print(bang(d))
+        return
     if argv[1] == "goi-y":
         r = goi_y(d)
     elif argv[1] == "ghi":
@@ -326,7 +356,7 @@ def main(argv):
     elif argv[1] == "tinh":
         r = tinh(d, argv[3])
     else:
-        r = {"plugin_bat": plugin_bat(d, da_cai(d))}
+        r = {"plugin_bat": plugin_bat(d, da_cai(d)), "da_chon": da_chon(d)}
     print(json.dumps(r, ensure_ascii=False, indent=2))
 
 
